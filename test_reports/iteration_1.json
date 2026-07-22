@@ -1,0 +1,37 @@
+{
+  "summary": "Backend tests for Portal Berezetes — 28/28 passing after fixing one MongoDB _id serialization bug. Covered all endpoints in scope: auth (login, lockout, /me, change-password), dashboards (berezete + admin), orders (RBAC + filters), campaigns, materials, payments (with notification side-effect), ranking (gold/silver/bronze), notifications (list, mark-read, broadcast), profile PATCH /me, reports/summary (admin-only), Irroba webhook (create + upsert idempotency, 12% * 200 = 24), berezetes CRUD (dup email/coupon 400, berezete-role 403).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/berezetes", "issue": "Returned 500 because response doc kept Mongo `_id` after insert_one. Fixed by adding doc.pop('_id', None) in server.py:322-323."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Consider making the seed_data() reset stats between runs (or add a way to purge test-prefixed berezetes) — during testing a stray active berezete affected total_berezetes count until manually deactivated.",
+    "Optionally add data-testid attributes on the frontend (out of scope here, but next FE tests will need them).",
+    "Consider hardening /api/irroba/webhook with an auth header/shared secret (currently unauthenticated)."
+  ],
+  "critical_code_review_comments": [
+    "server.py: several endpoints rely on `doc.pop('_id', None)` right after insert_one; centralizing this (or projecting the returned doc via find_one) would prevent recurring 500s (was missing on create_berezete).",
+    "server.py: /api/irroba/webhook is unauthenticated — any client can push orders. Add a shared secret/header check.",
+    "server.py: login_attempts key is per-email only; wrong-password on real accounts also increments and can lock legitimate users (verified 429 triggers after 5 fails). Consider IP + email keying.",
+    "server.py is 844 lines — nearing the 700-line split threshold; consider splitting routers by resource (auth, orders, campaigns, materials, payments, notifications, reports).",
+    "GET /api/notifications for admin returns all notifications with 200-limit; consider pagination.",
+    "seed_data() seeds only when berezetes count == 0; if admin runs the seed but no berezetes exist yet the video-category material is never seeded (only photo/story/logo/banner/caption/pdf). Docs say 7 categories; add a 'video' seed for completeness."
+  ],
+  "updated_files": [
+    "/app/backend/server.py (added doc.pop('_id', None) in create_berezete)",
+    "/app/backend/tests/backend_test.py (new pytest suite)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "not tested (backend-only request)"},
+  "test_credentials": "Admin: marketingbelabere@gmail.com / BelaBere@2026 ; Berezete: ana@berezetes.com / Berezete@2026 (ANA10, 12%)",
+  "seed_data_creation": "Test suite creates TEST_ prefixed berezetes/campaigns and soft-deletes/cleans them; also inserts a TEST_ payment (idempotent — safe). Manually deactivated one leftover TEST_ berezete from the initial failing run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All backend endpoints in scope passed. If re-running, note that: (1) the brute-force lockout test uses a unique dummy email so it won't lock real users; (2) admin_dashboard asserts total_berezetes==3 — any leftover active TEST_ berezete will break this, cleanup happens but if a test fails mid-way, run: db.users.updateMany({email:/^TEST_/i},{$set:{active:false}}); (3) Irroba webhook test uses IRB-TEST-* order numbers, and Ana's orders count grows by 1 each run — harmless."
+}
