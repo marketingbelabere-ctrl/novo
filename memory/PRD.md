@@ -23,23 +23,23 @@ Web app "Portal Berezetes" for Bela Berê Cosméticos — internal platform for 
 2. **Berezete (influencer)** — mobile-first, wants to see her stats, copy/share coupon, browse materials, check ranking.
 
 ## Implemented (2026-02)
-- JWT auth with cookies + brute-force lockout + change password
-- Admin dashboard: totals + top-5 leaderboard
+- JWT auth with cookies + brute-force lockout + change password + **forgot/reset password (via email)**
+- Admin dashboard: totals + top-5 leaderboard + **manual Irroba sync button**
 - Berezete dashboard: 3 KPI cards + coupon card + 30-day area chart + quick actions
-- Orders list with server-side search (order#, customer, coupon) and status filter
-- Coupon page: large dashed card + copy/share via Web Share API
-- Payments history + admin form to register payment (auto-triggers notification + email)
-- Campaigns: cards with banner + admin CRUD dialog
-- Marketing materials: tabs by category, direct-URL or upload via Emergent Object Storage, caption copy button
-- Ranking: podium (gold/silver/bronze) + full leaderboard
-- Notifications: drawer with bell + admin broadcaster (all or single, with optional email)
-- Profile: edit avatar/instagram/pix/phone + change password
-- Admin reports: monthly bar chart + line chart (last 6 months)
-- Irroba webhook endpoint `/api/irroba/webhook` (functional) + 30-min sync loop (activates when IRROBA_API_URL/TOKEN set)
-- PWA: manifest.json, theme color #C8B6FF, service worker with offline cache
+- Orders list with server-side search and status filter
+- Coupon page with copy/share via Web Share API
+- Payments history + admin registration (auto notification + email)
+- Campaigns cards + admin CRUD
+- Marketing materials: tabs by category + Object Storage upload
+- Ranking podium + full leaderboard
+- Notifications drawer + admin broadcaster
+- Profile: edit avatar/IG/PIX/phone + change password
+- Admin reports (last 6 months)
+- **Real Irroba integration**: token cached (25 min), 30-min sync loop, per-order detail fetch to capture `coupon_code`, webhook handler `/api/irroba/webhook` (fetches detail then upserts), status mapping (order_status_id → PT-BR labels), manual `/api/irroba/sync` (admin-only).
+- PWA: manifest + service worker
 
 ## Test Coverage
-- Backend: 28/28 passing (auth, RBAC, dashboards, orders, campaigns, materials, payments, ranking, notifications, profile, reports, Irroba webhook)
+- Backend: 37/37 passing (auth + password reset + RBAC + dashboards + orders + campaigns + materials + payments + ranking + notifications + reports + Irroba real API + webhook edge cases)
 
 ## P0 / P1 / P2 Backlog
 - **P0** — Provide real Irroba API credentials → activate sync loop (env vars already prepared)
