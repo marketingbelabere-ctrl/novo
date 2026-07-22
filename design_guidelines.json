@@ -1,0 +1,120 @@
+{
+  "project_name": "Portal Berezetes",
+  "theme_strategy": "Light Theme Default (Pastel & Soft Archetype with High-Contrast Typography). The pastel color palette and cosmetics industry context naturally align with a clean, airy, light aesthetic.",
+  "typography": {
+    "fonts": {
+      "headings": "'Outfit', sans-serif (Provides a modern, premium, soft-yet-geometric feel similar to Nubank's branding)",
+      "body": "'Manrope', sans-serif (Clean, readable, highly geometric, fits Notion's clean visual hub aesthetic)",
+      "fallback": "sans-serif"
+    },
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl tracking-tight font-bold text-gray-900",
+      "h2": "text-2xl sm:text-3xl tracking-tight font-bold text-gray-900",
+      "h3": "text-xl sm:text-2xl font-semibold text-gray-800",
+      "h4": "text-lg sm:text-xl font-semibold text-gray-800",
+      "body": "text-base leading-relaxed text-gray-600",
+      "small_labels": "text-xs tracking-[0.2em] uppercase font-bold text-gray-500"
+    },
+    "rules": [
+      "Avoid 'Inter', 'Roboto', and 'Open Sans' for headings.",
+      "Use high contrast for text (WCAG AA). Deep Charcoal text on pastel backgrounds.",
+      "Never default to bold for everything; mix weights (e.g., Bold for numbers, Medium for labels)."
+    ]
+  },
+  "colors": {
+    "primary": {
+      "DEFAULT": "#C8B6FF",
+      "foreground": "#1A1A1A",
+      "hover": "#B39DDB",
+      "description": "Soft Lavender. Used for primary actions, selected states, and highlighting key metrics."
+    },
+    "secondary": {
+      "DEFAULT": "#FDF0A6",
+      "foreground": "#1A1A1A",
+      "hover": "#FCE373",
+      "description": "Pastel Yellow. Used for secondary elements, badges, ranking highlights, and attention-grabbers."
+    },
+    "neutral": {
+      "background": "#F9F9FB",
+      "surface": "#FFFFFF",
+      "border": "#E5E7EB",
+      "text_primary": "#1A1A1A",
+      "text_secondary": "#6B7280"
+    },
+    "semantic": {
+      "success": "#A7F3D0",
+      "success_foreground": "#065F46",
+      "destructive": "#FECACA",
+      "destructive_foreground": "#991B1B"
+    },
+    "rules": [
+      "No full-screen gradients. Keep backgrounds solid to allow the pastels to breathe.",
+      "Text over pastel backgrounds MUST be Deep Charcoal (#1A1A1A) for accessibility.",
+      "Tint neutral grays slightly with purple/lavender to match the primary brand tone."
+    ]
+  },
+  "spacing_and_layout": {
+    "system": "Generous Spacing (Tailwind Scale). Use p-6, p-8, and p-12 extensively. Avoid cramped interfaces.",
+    "dashboard_grid": "Bento Grid strategy inspired by Notion's visual hubs. Use 2-3 main columns for desktop. Put most-used items (Coupon, Commissions) in dominant spans.",
+    "cards": "Nubank-inspired: Solid backgrounds, large corner radii (rounded-2xl or rounded-3xl), minimal internal clutter.",
+    "rules": [
+      "Mobile-first responsive grids. Single column on mobile.",
+      "Use 'gap-6' or 'gap-8' for main layout grids.",
+      "Cards must have generous padding (p-6 or p-8) to prevent content edge collisions."
+    ]
+  },
+  "surface_strategies": {
+    "cards": "Flat white background (bg-white), rounded-3xl, 1px subtle border (border-gray-100), ambient soft shadow (shadow-sm). On hover, gently elevate (-translate-y-1) and increase shadow.",
+    "floating_elements": "For sticky headers or notification drawers, use Glassmorphism: bg-white/70, backdrop-blur-xl, and border-b border-gray-200/50.",
+    "inputs": "Rounded-xl, bg-gray-50, border-transparent, focus:ring-2 focus:ring-primary focus:bg-white transition-all.",
+    "buttons": "Large, pill-shaped (rounded-full) or completely rounded (rounded-xl). Solid colors, high contrast text."
+  },
+  "motion": {
+    "interactions": "Smooth, Nubank-style micro-interactions. Scale down slightly on press (active:scale-95).",
+    "transitions": "Use specific properties: transition-transform duration-200 ease-out, transition-colors duration-200.",
+    "entrance": "Staggered fade-in-up for lists and grid items (Campaigns, Marketing Materials).",
+    "rules": [
+      "Do NOT use 'transition-all'. Specify properties.",
+      "Respect 'prefers-reduced-motion'."
+    ]
+  },
+  "component_guidelines": {
+    "navigation": "Clean sidebar for Desktop (Notion style), sticky bottom nav or hamburger with drawer for Mobile. Active states should use Soft Lavender background with Deep Charcoal text.",
+    "charts": "Recharts. Use smooth curves for line charts. Use Primary (Lavender) and Secondary (Yellow) colors. Hide grid lines or make them extremely subtle.",
+    "coupon_card": "A highly styled, distinctive Bento block. Use Pastel Yellow background, dashed borders for the code itself, and a large, prominent 'Copy/Share' button.",
+    "marketing_gallery": "Masonry or strict grid. Image cards should have overlay on hover with quick 'Download' and 'Copy Caption' actions.",
+    "data_tables": "For Orders and Payments. Cardless look (or single unified card), ample row height (h-16), subtle borders between rows, clear pill badges for status."
+  },
+  "assets_and_icons": {
+    "icon_library": "lucide-react (Default). Use consistent stroke weights (1.5px to 2px) and rounded caps.",
+    "images": {
+      "influencer_avatars": [
+        "https://images.unsplash.com/photo-1494790108377-be9c29b29330?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHwxfHxsYXRpbmElMjBiZWF1dHklMjBpbmZsdWVuY2VyJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzg0NzE4ODQwfDA&ixlib=rb-4.1.0&q=85",
+        "https://images.unsplash.com/photo-1549317079-75d70028e3a5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHwyfHxsYXRpbmElMjBiZWF1dHklMjBpbmZsdWVuY2VyJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzg0NzE4ODQwfDA&ixlib=rb-4.1.0&q=85",
+        "https://images.unsplash.com/photo-1626818590114-00e1cb5297c1?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njl8MHwxfHNlYXJjaHw0fHxsYXRpbmElMjBiZWF1dHklMjBpbmZsdWVuY2VyJTIwcG9ydHJhaXR8ZW58MHx8fHwxNzg0NzE4ODQwfDA&ixlib=rb-4.1.0&q=85"
+      ],
+      "marketing_materials": [
+        "https://images.unsplash.com/photo-1714479140002-62d1824fffb5?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwzfHxjb3NtZXRpY3MlMjBwcm9kdWN0JTIwc2tpbmNhcmUlMjBwYXN0ZWx8ZW58MHx8fHwxNzg0NzE4ODQwfDA&ixlib=rb-4.1.0&q=85",
+        "https://images.unsplash.com/photo-1730823736080-023eff349118?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHw0fHxjb3NtZXRpY3MlMjBwcm9kdWN0JTIwc2tpbmNhcmUlMjBwYXN0ZWx8ZW58MHx8fHwxNzg0NzE4ODQwfDA&ixlib=rb-4.1.0&q=85",
+        "https://images.unsplash.com/photo-1667266543254-505cf5b16ec4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwyfHxjb3NtZXRpY3MlMjBwcm9kdWN0JTIwc2tpbmNhcmUlMjBwYXN0ZWx8ZW58MHx8fHwxNzg0NzE4ODQwfDA&ixlib=rb-4.1.0&q=85",
+        "https://images.unsplash.com/photo-1583209814683-c023dd293cc6?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwxfHxjb3NtZXRpY3MlMjBwcm9kdWN0JTIwc2tpbmNhcmUlMjBwYXN0ZWx8ZW58MHx8fHwxNzg0NzE4ODQwfDA&ixlib=rb-4.1.0&q=85"
+      ]
+    }
+  },
+  "GENERAL_UI_UX_DESIGN_GUIDELINES": [
+    "All interactive and key informational elements MUST include a 'data-testid' attribute (e.g., data-testid='berezete-dashboard-coupon').",
+    "Never use fully transparent backgrounds on elements that overlap content (e.g., dropdowns, sticky headers). Always use blur or solid backgrounds.",
+    "Do NOT use HTML-based components for advanced UI like select or calendars. Use Shadcn components heavily customized to look like Nubank/Notion.",
+    "For the notifications drawer and profile edit states, ensure clear overlay focus (dimming background).",
+    "PWA consideration: ensure top and bottom nav are thumb-friendly on mobile (44px min touch target)."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Build out the provided components purely using .js/.jsx. Do not use TypeScript .tsx files for components.",
+    "Do NOT apply 'transition: all' in global CSS. Add transitions specific to interactive elements to avoid breaking transforms.",
+    "DO NOT center align the app container. Text should flow naturally (left-aligned) for maximum readability.",
+    "Do not use generic gray gradients. Stick to solid pastels, clean whites, and very light tinted grays.",
+    "For Toasts, use 'sonner' (located in /app/frontend/src/components/ui/sonner).",
+    "Never use placeholder URLs (via.placeholder.com). Use the provided unsplash image_urls for avatars and marketing materials.",
+    "Emulate Nubank's 'coherence and accessibility' with Notion's 'clean visual hub' setup: rely on whitespace and crisp typography rather than excessive bordering or busy widgets."
+  ]
+}
