@@ -88,11 +88,20 @@ function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const unread = items.filter((i) => !i.read).length;
 
-  const load = async () => {
-    try { const r = await api.get("/notifications"); setItems(r.data); } catch {}
-  };
+  const load = React.useCallback(async () => {
+    try {
+      const r = await api.get("/notifications");
+      setItems(r.data);
+    } catch (e) {
+      console.error("Load notifications failed:", e.message);
+    }
+  }, []);
 
-  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
+  }, [load]);
 
   const markRead = async (id) => {
     await api.post(`/notifications/${id}/read`);

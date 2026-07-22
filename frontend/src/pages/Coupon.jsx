@@ -13,8 +13,12 @@ export default function CouponPage() {
   const copyLink = () => { navigator.clipboard.writeText(link); toast.success("Link copiado!"); };
   const share = async () => {
     const text = `Use meu cupom ${user.coupon} na Bela Berê Cosméticos e ganhe desconto! 💛 ${link}`;
-    if (navigator.share) { try { await navigator.share({ title: "Cupom Bela Berê", text, url: link }); } catch {} }
-    else { navigator.clipboard.writeText(text); toast.success("Texto copiado!"); }
+    if (navigator.share) {
+      try { await navigator.share({ title: "Cupom Bela Berê", text, url: link }); }
+      catch (e) {
+        if (e.name !== "AbortError") console.error("Share failed:", e.message);
+      }
+    } else { navigator.clipboard.writeText(text); toast.success("Texto copiado!"); }
   };
 
   return (

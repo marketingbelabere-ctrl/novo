@@ -15,7 +15,9 @@ export default function Dashboard() {
   const nav = useNavigate();
 
   useEffect(() => {
-    api.get("/dashboard/berezete").then(r => setData(r.data)).catch(() => {});
+    api.get("/dashboard/berezete")
+      .then(r => setData(r.data))
+      .catch(e => console.error("Dashboard load failed:", e.message));
   }, []);
 
   const copyCoupon = () => {
@@ -26,7 +28,10 @@ export default function Dashboard() {
   const shareCoupon = async () => {
     const text = `Use meu cupom ${user.coupon} na Bela Berê Cosméticos! 💛`;
     if (navigator.share) {
-      try { await navigator.share({ title: "Cupom Bela Berê", text }); } catch {}
+      try { await navigator.share({ title: "Cupom Bela Berê", text }); }
+      catch (e) {
+        if (e.name !== "AbortError") console.error("Share failed:", e.message);
+      }
     } else {
       navigator.clipboard.writeText(text);
       toast.success("Texto copiado — cole no seu app preferido!");

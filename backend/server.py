@@ -960,32 +960,33 @@ async def seed_data():
                 "active": True,
                 "created_at": now_iso(),
             })
-        # seed orders (last 30 days)
-        import random
+        # seed orders (last 30 days) — use SystemRandom (secrets-backed CSPRNG)
+        import secrets as _sec
+        _rng = _sec.SystemRandom()
         berezetes = await db.users.find({"role": "berezete"}, {"_id": 0}).to_list(100)
         customers = ["Maria Silva", "João Pereira", "Beatriz Lima", "Rafael Costa", "Larissa Alves", "Bruno Rocha", "Carla Nunes", "Pedro Souza", "Isabela Martins", "Gustavo Dias"]
         for b in berezetes:
-            n_orders = random.randint(8, 20)
+            n_orders = _rng.randint(8, 20)
             for _ in range(n_orders):
-                days_ago = random.randint(0, 28)
-                total = round(random.uniform(80, 450), 2)
+                days_ago = _rng.randint(0, 28)
+                total = round(_rng.uniform(80, 450), 2)
                 commission = round(total * b["commission_pct"] / 100, 2)
                 await db.orders.insert_one({
                     "id": str(uuid.uuid4()),
-                    "order_number": f"IRB-{random.randint(100000, 999999)}",
+                    "order_number": f"IRB-{_rng.randint(100000, 999999)}",
                     "berezete_id": b["id"],
                     "coupon": b["coupon"],
-                    "customer_name": random.choice(customers),
+                    "customer_name": _rng.choice(customers),
                     "total": total, "commission": commission,
-                    "status": random.choice(["confirmado", "confirmado", "confirmado", "entregue", "processando"]),
-                    "created_at": (datetime.now(timezone.utc) - timedelta(days=days_ago, hours=random.randint(0, 23))).isoformat(),
+                    "status": _rng.choice(["confirmado", "confirmado", "confirmado", "entregue", "processando"]),
+                    "created_at": (datetime.now(timezone.utc) - timedelta(days=days_ago, hours=_rng.randint(0, 23))).isoformat(),
                 })
         # seed payments
         for b in berezetes:
             await db.payments.insert_one({
                 "id": str(uuid.uuid4()),
                 "berezete_id": b["id"],
-                "amount": round(random.uniform(200, 800), 2),
+                "amount": round(_rng.uniform(200, 800), 2),
                 "reference_month": (datetime.now(timezone.utc) - timedelta(days=35)).strftime("%Y-%m"),
                 "method": "PIX", "status": "pago", "notes": "Pagamento mensal",
                 "created_at": (datetime.now(timezone.utc) - timedelta(days=5)).isoformat(),

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { api, currency, formatDate } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -18,15 +18,20 @@ export default function Orders() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
 
-  const load = () => {
+  const load = useCallback(() => {
     const params = {};
     if (q) params.q = q;
     if (status !== "all") params.status = status;
-    api.get("/orders", { params }).then(r => setRows(r.data)).catch(() => {});
-  };
+    api.get("/orders", { params })
+      .then(r => setRows(r.data))
+      .catch(e => console.error("Load orders failed:", e.message));
+  }, [q, status]);
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
-  useEffect(() => { const t = setTimeout(load, 300); return () => clearTimeout(t); /* eslint-disable-next-line */ }, [q, status]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const t = setTimeout(load, 300);
+    return () => clearTimeout(t);
+  }, [load]);
 
   return (
     <div className="space-y-6" data-testid="orders-page">
