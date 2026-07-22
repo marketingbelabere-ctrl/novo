@@ -98,6 +98,11 @@ export default function Login() {
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Entrar"}
             </Button>
+            <div className="text-right">
+              <a href="/forgot-password" data-testid="forgot-password-link" className="text-sm text-lavender-500 hover:text-lavender-400 font-semibold">
+                Esqueci minha senha
+              </a>
+            </div>
           </form>
 
           <div className="mt-8 p-4 rounded-2xl bg-lavender-50 text-xs text-gray-600">

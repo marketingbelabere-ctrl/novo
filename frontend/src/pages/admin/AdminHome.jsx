@@ -1,18 +1,39 @@
 import React, { useEffect, useState } from "react";
 import { api, currency } from "@/lib/api";
 import { Card } from "@/components/ui/card";
-import { Users, ShoppingBag, Wallet, TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Users, ShoppingBag, Wallet, TrendingUp, RefreshCw } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { toast } from "sonner";
 
 export default function AdminHome() {
   const [d, setD] = useState(null);
-  useEffect(() => { api.get("/dashboard/admin").then(r => setD(r.data)).catch(() => {}); }, []);
+  const [syncing, setSyncing] = useState(false);
+  const load = () => api.get("/dashboard/admin").then(r => setD(r.data)).catch(() => {});
+  useEffect(() => { load(); }, []);
+
+  const sync = async () => {
+    setSyncing(true);
+    try {
+      const r = await api.post("/irroba/sync");
+      if (r.data.ok) toast.success(`Sync concluído: ${r.data.matched}/${r.data.scanned} pedidos vinculados`);
+      else toast.error(r.data.reason || "Falha na sync");
+      load();
+    } catch (e) {
+      toast.error("Falha ao sincronizar com Irroba");
+    } finally { setSyncing(false); }
+  };
 
   return (
     <div className="space-y-8" data-testid="admin-dashboard">
-      <div>
-        <div className="text-xs uppercase tracking-[0.24em] font-bold text-gray-500">Administração</div>
-        <h1 className="font-display text-4xl font-bold text-gray-900 tracking-tight mt-1">Visão geral do mês</h1>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <div className="text-xs uppercase tracking-[0.24em] font-bold text-gray-500">Administração</div>
+          <h1 className="font-display text-4xl font-bold text-gray-900 tracking-tight mt-1">Visão geral do mês</h1>
+        </div>
+        <Button onClick={sync} disabled={syncing} data-testid="irroba-sync-btn" className="rounded-full bg-gray-900 hover:bg-gray-800 text-white press h-11">
+          <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />{syncing ? "Sincronizando..." : "Sincronizar Irroba"}
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">

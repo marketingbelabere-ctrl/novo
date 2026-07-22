@@ -18,6 +18,8 @@ import AdminBerezetes from "@/pages/admin/AdminBerezetes";
 import AdminCampaigns from "@/pages/admin/AdminCampaigns";
 import AdminMaterials from "@/pages/admin/AdminMaterials";
 import AdminPayments from "@/pages/admin/AdminPayments";
+import ResetPassword from "@/pages/ResetPassword";
+import ForgotPassword from "@/pages/ForgotPassword";
 import AdminReports from "@/pages/admin/AdminReports";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -34,6 +36,8 @@ function App() {
           <Toaster position="top-right" />
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />

@@ -285,6 +285,70 @@ async def change_password(payload: PasswordChange, user: dict = Depends(get_curr
     await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(payload.new)}})
     return {"ok": True}
 
+# ------------------ Password Reset ------------------
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+class ResetIn(BaseModel):
+    token: str
+    new_password: str
+
+FRONTEND_URL_ENV = os.environ.get("FRONTEND_URL", "").rstrip("/")
+
+def _reset_email_html(name: str, link: str) -> str:
+    return f"""
+<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#F9F9FB;">
+  <div style="background:#ffffff;border-radius:20px;padding:32px;">
+    <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#6B7280;font-weight:bold;">Portal Berezetes</div>
+    <h1 style="font-size:24px;color:#1A1A1A;margin:12px 0 8px 0;">Olá {name},</h1>
+    <p style="color:#4B5563;line-height:1.6;">Recebemos um pedido para redefinir sua senha. Clique no botão abaixo para escolher uma nova senha. O link expira em <b>1 hora</b>.</p>
+    <p style="margin:24px 0;"><a href="{link}" style="display:inline-block;background:#C8B6FF;color:#1A1A1A;padding:14px 28px;border-radius:999px;text-decoration:none;font-weight:bold;">Redefinir minha senha</a></p>
+    <p style="color:#6B7280;font-size:13px;">Se você não solicitou, ignore este email — sua senha continua a mesma.</p>
+    <p style="color:#9CA3AF;font-size:12px;margin-top:24px;">Link direto: <a href="{link}" style="color:#9F84D1;word-break:break-all;">{link}</a></p>
+  </div>
+  <div style="text-align:center;color:#9CA3AF;font-size:12px;margin-top:16px;">Bela Berê Cosméticos</div>
+</div>
+"""
+
+@api_router.post("/auth/forgot-password")
+async def forgot_password(payload: ForgotIn):
+    email = payload.email.lower().strip()
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+    # Always respond ok to prevent user enumeration.
+    if user and user.get("active", True):
+        token = secrets.token_urlsafe(32)
+        await db.password_reset_tokens.insert_one({
+            "token": token,
+            "user_id": user["id"],
+            "used": False,
+            "created_at": now_iso(),
+            "expires_at": datetime.now(timezone.utc) + timedelta(hours=1),
+        })
+        link = f"{FRONTEND_URL_ENV}/reset-password?token={token}"
+        html = _reset_email_html(user.get("name", "Berezete"), link)
+        asyncio.create_task(send_notification_email(email, "Redefinir sua senha - Portal Berezetes", html))
+        logger.info(f"Password reset link generated for {email}: {link}")
+    return {"ok": True}
+
+@api_router.post("/auth/reset-password")
+async def reset_password(payload: ResetIn):
+    if len(payload.new_password) < 6:
+        raise HTTPException(400, "A nova senha precisa ter no mínimo 6 caracteres")
+    rec = await db.password_reset_tokens.find_one({"token": payload.token}, {"_id": 0})
+    if not rec or rec.get("used"):
+        raise HTTPException(400, "Link inválido ou já usado")
+    exp = rec.get("expires_at")
+    if isinstance(exp, str):
+        exp = datetime.fromisoformat(exp)
+    if isinstance(exp, datetime) and exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp and exp < datetime.now(timezone.utc):
+        raise HTTPException(400, "Link expirado. Solicite um novo.")
+    await db.users.update_one({"id": rec["user_id"]}, {"$set": {"password_hash": hash_password(payload.new_password)}})
+    await db.password_reset_tokens.update_one({"token": payload.token}, {"$set": {"used": True}})
+    await db.login_attempts.delete_many({"identifier": {"$regex": f".*{rec['user_id']}.*"}})
+    return {"ok": True}
+
 # ------------------ BEREZETES (Admin CRUD + self-view) ------------------
 @api_router.get("/berezetes")
 async def list_berezetes(user: dict = Depends(require_admin)):
@@ -642,62 +706,214 @@ async def report_summary(user: dict = Depends(require_admin), months: int = 6):
     monthly = [{"month": m["_id"], "sales": m["sales"], "commission": m["commission"], "orders": m["orders"]} for m in monthly]
     return {"monthly": monthly}
 
-# ------------------ IRROBA (stub - runs every 30 min if configured) ------------------
+# ------------------ IRROBA Integration ------------------
+# Irroba orders API — auth via /getToken (POST username+password), token valid 30 min.
+# We keep a cached token + expiry and refetch when needed.
+IRROBA_API_URL = os.environ.get("IRROBA_API_URL", "").rstrip("/")
+IRROBA_USERNAME = os.environ.get("IRROBA_USERNAME", "")
+IRROBA_PASSWORD = os.environ.get("IRROBA_PASSWORD", "")
+IRROBA_STORE_ID = os.environ.get("IRROBA_STORE_ID", "")
+
+_irroba_token = {"value": None, "expires": datetime.now(timezone.utc)}
+
+# Irroba order_status_id → friendly PT-BR label used across our UI.
+IRROBA_STATUS_MAP = {
+    3: "em transporte", 5: "pagamento aprovado", 7: "cancelado",
+    17: "aguardando pagamento", 20: "entregue", 21: "negado",
+    22: "em análise", 23: "emissão nota fiscal", 27: "preparando envio",
+    28: "em produção", 29: "aguardando retirada", 30: "devolvido",
+    32: "processando", 34: "aguardando retirada", 35: "estornado",
+    36: "pronto para envio", 41: "saiu para entrega", 42: "postado",
+    43: "entrega não efetuada",
+}
+
+async def irroba_get_token() -> Optional[str]:
+    if not (IRROBA_API_URL and IRROBA_USERNAME and IRROBA_PASSWORD):
+        return None
+    now = datetime.now(timezone.utc)
+    if _irroba_token["value"] and _irroba_token["expires"] > now:
+        return _irroba_token["value"]
+    try:
+        async with httpx.AsyncClient(timeout=30) as c:
+            r = await c.post(f"{IRROBA_API_URL}/getToken",
+                             json={"username": IRROBA_USERNAME, "password": IRROBA_PASSWORD})
+            r.raise_for_status()
+            data = r.json()
+            tok = (data.get("data") or {}).get("authorization")
+            if not tok:
+                logger.error(f"Irroba token missing: {data}")
+                return None
+            _irroba_token["value"] = tok
+            _irroba_token["expires"] = now + timedelta(minutes=25)  # refresh 5 min early
+            logger.info("Irroba token refreshed")
+            return tok
+    except Exception as e:
+        logger.error(f"Irroba token error: {e}")
+        return None
+
+def _extract_coupon(order: dict) -> str:
+    """Try common field names Irroba may use for the applied coupon."""
+    for k in ("coupon_code", "coupon", "voucher_code", "voucher"):
+        v = order.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip().upper()
+        if isinstance(v, dict):
+            code = v.get("code") or v.get("name")
+            if code: return str(code).strip().upper()
+    return ""
+
+def _extract_customer_name(order: dict) -> str:
+    for k in ("customer_name", "firstname"):
+        v = order.get(k)
+        if isinstance(v, str) and v: return v
+    cust = order.get("customer") or {}
+    if isinstance(cust, dict):
+        fn = (cust.get("firstname") or "").strip()
+        ln = (cust.get("lastname") or "").strip()
+        if fn or ln: return f"{fn} {ln}".strip()
+    return ""
+
+def _extract_total(order: dict) -> float:
+    for k in ("total", "grand_total", "value_total", "amount"):
+        v = order.get(k)
+        try:
+            if v is not None: return float(v)
+        except Exception:
+            pass
+    return 0.0
+
+def _extract_status(order: dict) -> str:
+    sid = order.get("order_status_id") or order.get("status_id")
+    try:
+        sid = int(sid) if sid is not None else None
+    except Exception:
+        sid = None
+    if sid and sid in IRROBA_STATUS_MAP:
+        return IRROBA_STATUS_MAP[sid]
+    s = order.get("status") or order.get("order_status")
+    return str(s).lower() if s else "confirmado"
+
+async def _upsert_irroba_order(order: dict) -> bool:
+    coupon = _extract_coupon(order)
+    if not coupon:
+        return False
+    bere = await db.users.find_one({"coupon": coupon, "role": "berezete"}, {"_id": 0})
+    if not bere:
+        return False
+    total = _extract_total(order)
+    commission = round(total * (bere.get("commission_pct", 10) / 100), 2)
+    order_number = str(order.get("order_id") or order.get("order_number") or order.get("id") or "")
+    if not order_number:
+        return False
+    doc = {
+        "order_number": order_number,
+        "berezete_id": bere["id"],
+        "coupon": coupon,
+        "customer_name": _extract_customer_name(order),
+        "total": total,
+        "commission": commission,
+        "status": _extract_status(order),
+        "created_at": order.get("date_added") or order.get("created_at") or now_iso(),
+        "irroba_id": order.get("order_id") or order.get("id"),
+    }
+    existing = await db.orders.find_one({"order_number": order_number}, {"_id": 0, "id": 1})
+    if existing:
+        await db.orders.update_one({"order_number": order_number}, {"$set": doc})
+    else:
+        doc["id"] = str(uuid.uuid4())
+        await db.orders.insert_one(doc)
+    return True
+
+async def irroba_fetch_order_detail(order_id: str) -> Optional[dict]:
+    tok = await irroba_get_token()
+    if not tok:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=30) as c:
+            r = await c.get(f"{IRROBA_API_URL}/order/{order_id}",
+                            headers={"Authorization": tok, "Content-Type": "application/json"})
+            if r.status_code == 401:
+                _irroba_token["value"] = None
+                tok = await irroba_get_token()
+                if not tok: return None
+                r = await c.get(f"{IRROBA_API_URL}/order/{order_id}",
+                                headers={"Authorization": tok, "Content-Type": "application/json"})
+            r.raise_for_status()
+            body = r.json()
+            data = body.get("data")
+            if isinstance(data, list) and data:
+                return data[0]
+            if isinstance(data, dict):
+                return data
+    except Exception as e:
+        logger.error(f"Irroba fetch order {order_id} error: {e}")
+    return None
+
+async def irroba_sync_recent(limit: int = 50) -> dict:
+    """List recent orders and fetch detail for each (coupon_code lives only in detail)."""
+    tok = await irroba_get_token()
+    if not tok:
+        return {"ok": False, "reason": "sem token"}
+    matched = 0
+    scanned = 0
+    try:
+        async with httpx.AsyncClient(timeout=45) as c:
+            r = await c.get(f"{IRROBA_API_URL}/order",
+                            headers={"Authorization": tok, "Content-Type": "application/json"},
+                            params={"limit": limit, "sort": "date_added", "order": "DESC"})
+            if r.status_code == 401:
+                _irroba_token["value"] = None
+                tok = await irroba_get_token()
+                if not tok: return {"ok": False, "reason": "sem token após 401"}
+                r = await c.get(f"{IRROBA_API_URL}/order",
+                                headers={"Authorization": tok, "Content-Type": "application/json"},
+                                params={"limit": limit, "sort": "date_added", "order": "DESC"})
+            r.raise_for_status()
+            body = r.json()
+            orders = body.get("data") or []
+            scanned = len(orders)
+            for basic in orders:
+                oid = basic.get("order_id") or basic.get("id")
+                if not oid: continue
+                # If we already have this order and status hasn't obviously changed, skip detail fetch
+                existing = await db.orders.find_one({"irroba_id": oid}, {"_id": 0, "status": 1, "created_at": 1})
+                if existing and existing.get("created_at"):
+                    continue  # keep existing (already imported); webhook handles updates
+                detail = await irroba_fetch_order_detail(str(oid))
+                if not detail: continue
+                if await _upsert_irroba_order(detail):
+                    matched += 1
+    except Exception as e:
+        logger.error(f"Irroba sync error: {e}")
+        return {"ok": False, "reason": str(e)}
+    return {"ok": True, "scanned": scanned, "matched": matched}
+
 async def irroba_sync_loop():
     while True:
         try:
-            url = os.environ.get("IRROBA_API_URL", "")
-            token = os.environ.get("IRROBA_API_TOKEN", "")
-            if url and token:
-                async with httpx.AsyncClient(timeout=30) as c:
-                    r = await c.get(f"{url}/orders", headers={"Authorization": f"Bearer {token}"})
-                    if r.status_code == 200:
-                        for item in r.json().get("data", []):
-                            coupon = (item.get("coupon") or "").upper()
-                            if not coupon: continue
-                            bere = await db.users.find_one({"coupon": coupon, "role": "berezete"}, {"_id": 0})
-                            if not bere: continue
-                            total = float(item.get("total", 0))
-                            commission = total * (bere.get("commission_pct", 10) / 100)
-                            await db.orders.update_one(
-                                {"order_number": item.get("order_number")},
-                                {"$set": {
-                                    "id": str(uuid.uuid4()),
-                                    "order_number": item.get("order_number"),
-                                    "berezete_id": bere["id"],
-                                    "coupon": coupon,
-                                    "customer_name": item.get("customer_name", ""),
-                                    "total": total, "commission": commission,
-                                    "status": item.get("status", "confirmado"),
-                                    "created_at": item.get("created_at", now_iso()),
-                                }}, upsert=True)
-                        logger.info("Irroba sync complete")
+            if IRROBA_API_URL and IRROBA_USERNAME and IRROBA_PASSWORD:
+                result = await irroba_sync_recent(limit=50)
+                logger.info(f"Irroba periodic sync: {result}")
         except Exception as e:
-            logger.error(f"Irroba sync error: {e}")
+            logger.error(f"Irroba loop error: {e}")
         await asyncio.sleep(1800)  # 30 min
+
+@api_router.post("/irroba/sync")
+async def irroba_manual_sync(user: dict = Depends(require_admin)):
+    return await irroba_sync_recent(limit=50)
 
 @api_router.post("/irroba/webhook")
 async def irroba_webhook(payload: dict):
-    coupon = (payload.get("coupon") or "").upper()
-    if not coupon:
-        return {"ok": False, "reason": "sem cupom"}
-    bere = await db.users.find_one({"coupon": coupon, "role": "berezete"}, {"_id": 0})
-    if not bere:
-        return {"ok": False, "reason": "berezete não encontrada"}
-    total = float(payload.get("total", 0))
-    commission = total * (bere.get("commission_pct", 10) / 100)
-    doc = {
-        "id": str(uuid.uuid4()),
-        "order_number": payload.get("order_number"),
-        "berezete_id": bere["id"],
-        "coupon": coupon,
-        "customer_name": payload.get("customer_name", ""),
-        "total": total, "commission": commission,
-        "status": payload.get("status", "confirmado"),
-        "created_at": payload.get("created_at", now_iso()),
-    }
-    await db.orders.update_one({"order_number": doc["order_number"]}, {"$set": doc}, upsert=True)
-    return {"ok": True}
+    """Webhook receiver. Irroba sends {id, event, operation, store_id}. Fetch detail then upsert."""
+    event = payload.get("event")
+    order_id = payload.get("id")
+    if event != "order" or not order_id:
+        return {"ok": True, "ignored": True}
+    detail = await irroba_fetch_order_detail(str(order_id))
+    if not detail:
+        return {"ok": False, "reason": "order não encontrado na Irroba"}
+    ok = await _upsert_irroba_order(detail)
+    return {"ok": ok}
 
 # ------------------ SEED ------------------
 async def seed_data():
@@ -820,6 +1036,8 @@ async def startup():
     await db.payments.create_index("berezete_id")
     await db.notifications.create_index("berezete_id")
     await db.login_attempts.create_index("identifier")
+    await db.password_reset_tokens.create_index("token", unique=True)
+    await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)
     init_storage()
     await seed_data()
     asyncio.create_task(irroba_sync_loop())
