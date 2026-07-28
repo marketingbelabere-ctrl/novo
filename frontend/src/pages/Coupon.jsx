@@ -5,19 +5,17 @@ import { Button } from "@/components/ui/button";
 import { Copy, Share2, Ticket, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 
-export default function CouponPage() {
+export default function Coupon() {
   const { user } = useAuth();
   const link = `https://belabere.com.br/?cupom=${user.coupon}`;
 
   const copyCode = () => { navigator.clipboard.writeText(user.coupon); toast.success("Cupom copiado!"); };
   const copyLink = () => { navigator.clipboard.writeText(link); toast.success("Link copiado!"); };
   const share = async () => {
-    const text = `Use meu cupom ${user.coupon} na Bela Berê Cosméticos e ganhe desconto! 💛 ${link}`;
+    const text = `Use meu cupom ${user.coupon} na Bela Berê Cosméticos e ganhe desconto! ${link}`;
     if (navigator.share) {
       try { await navigator.share({ title: "Cupom Bela Berê", text, url: link }); }
-      catch (e) {
-        if (e.name !== "AbortError") console.error("Share failed:", e.message);
-      }
+      catch (e) { if (e.name !== "AbortError") console.error("Share failed:", e.message); }
     } else { navigator.clipboard.writeText(text); toast.success("Texto copiado!"); }
   };
 

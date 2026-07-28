@@ -4,14 +4,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Sparkles, Loader as Loader2, CircleAlert as AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 
 export default function Login() {
-  const { user, login } = useAuth();
+  const { user, login, bootstrap } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const nav = useNavigate();
 
   useEffect(() => {
@@ -22,19 +23,23 @@ export default function Login() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!email.trim() || !password) {
+      setError("Preencha email e senha.");
+      return;
+    }
     setLoading(true);
+    setError("");
     try {
-      const u = await login(email, password);
+      const u = await login(email.trim(), password);
       toast.success("Bem-vinda!");
       nav(u.role === "admin" ? "/admin" : "/dashboard", { replace: true });
     } catch (e) {
-      toast.error(e.message);
+      setError(e.message || "Erro ao entrar. Tente novamente.");
     } finally { setLoading(false); }
   };
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
-      {/* Left panel */}
       <div className="hidden lg:flex flex-col justify-between p-12 relative overflow-hidden" style={{ backgroundColor: "#EAE0FF" }}>
         <div className="flex items-center gap-3">
           <div className="h-11 w-11 rounded-2xl bg-white/70 grid place-items-center">
@@ -58,7 +63,6 @@ export default function Login() {
         <div className="absolute top-1/3 -right-16 h-56 w-56 rounded-full bg-white/60"></div>
       </div>
 
-      {/* Right form */}
       <div className="flex items-center justify-center p-6 sm:p-12 bg-white">
         <div className="w-full max-w-md">
           <div className="lg:hidden mb-8 flex items-center gap-2">
@@ -69,6 +73,12 @@ export default function Login() {
           </div>
           <h2 className="font-display text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight">Bem-vinda de volta</h2>
           <p className="text-gray-500 mt-2">Entre para acessar seu painel.</p>
+
+          {error && (
+            <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-100 flex items-center gap-2 text-sm text-red-700" data-testid="login-error">
+              <AlertCircle className="h-4 w-4 shrink-0" /> {error}
+            </div>
+          )}
 
           <form onSubmit={submit} className="mt-8 space-y-4" data-testid="login-form">
             <div>
@@ -104,12 +114,6 @@ export default function Login() {
               </a>
             </div>
           </form>
-
-          <div className="mt-8 p-4 rounded-2xl bg-lavender-50 text-xs text-gray-600">
-            <div className="font-bold text-gray-800 mb-1">Contas de teste</div>
-            <div>Admin: marketingbelabere@gmail.com / BelaBere@2026</div>
-            <div>Berezete: ana@berezetes.com / Berezete@2026</div>
-          </div>
         </div>
       </div>
     </div>

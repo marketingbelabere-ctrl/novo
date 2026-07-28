@@ -3,8 +3,10 @@ import { api, currency, formatDate } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search } from "lucide-react";
+import { Search, CircleAlert as AlertCircle, Loader as Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const STATUS_COLORS = {
   confirmado: "bg-lavender-100 text-gray-900",
@@ -17,14 +19,18 @@ export default function Orders() {
   const [rows, setRows] = useState([]);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const load = useCallback(() => {
     const params = {};
     if (q) params.q = q;
     if (status !== "all") params.status = status;
+    setLoading(true);
     api.get("/orders", { params })
-      .then(r => setRows(r.data))
-      .catch(e => console.error("Load orders failed:", e.message));
+      .then(r => { setRows(r.data); setError(""); })
+      .catch(e => setError(e.response?.data?.detail || "Erro ao carregar pedidos."))
+      .finally(() => setLoading(false));
   }, [q, status]);
 
   useEffect(() => { load(); }, [load]);
@@ -79,20 +85,38 @@ export default function Orders() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((o) => (
-                <tr key={o.id} className="border-t border-gray-100 hover:bg-lavender-50/50 transition-colors" data-testid={`order-row-${o.id}`}>
-                  <td className="px-6 py-4 font-medium text-gray-900">#{o.order_number}</td>
-                  <td className="px-6 py-4 text-gray-700">{o.customer_name}</td>
-                  <td className="px-6 py-4 text-gray-700">{o.coupon}</td>
-                  <td className="px-6 py-4 text-gray-500">{formatDate(o.created_at)}</td>
-                  <td className="px-6 py-4">
-                    <Badge className={`${STATUS_COLORS[o.status] || "bg-gray-100"} rounded-full px-3`}>{o.status}</Badge>
+              {loading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i} className="border-t border-gray-100">
+                    {Array.from({ length: 7 }).map((_, j) => (
+                      <td key={j} className="px-6 py-4"><Skeleton className="h-6 w-full" /></td>
+                    ))}
+                  </tr>
+                ))
+              ) : error ? (
+                <tr>
+                  <td colSpan={7} className="text-center py-16">
+                    <AlertCircle className="h-8 w-8 text-red-400 mx-auto" />
+                    <p className="text-gray-500 mt-2">{error}</p>
+                    <Button onClick={load} variant="outline" className="mt-4 rounded-full">Tentar novamente</Button>
                   </td>
-                  <td className="px-6 py-4 text-right font-semibold text-gray-900">{currency(o.total)}</td>
-                  <td className="px-6 py-4 text-right font-semibold text-lavender-500">{currency(o.commission)}</td>
                 </tr>
-              ))}
-              {rows.length === 0 && (
+              ) : (
+                rows.map((o) => (
+                  <tr key={o.id} className="border-t border-gray-100 hover:bg-lavender-50/50 transition-colors" data-testid={`order-row-${o.id}`}>
+                    <td className="px-6 py-4 font-medium text-gray-900">#{o.order_number}</td>
+                    <td className="px-6 py-4 text-gray-700">{o.customer_name}</td>
+                    <td className="px-6 py-4 text-gray-700">{o.coupon}</td>
+                    <td className="px-6 py-4 text-gray-500">{formatDate(o.created_at)}</td>
+                    <td className="px-6 py-4">
+                      <Badge className={`${STATUS_COLORS[o.status] || "bg-gray-100"} rounded-full px-3`}>{o.status}</Badge>
+                    </td>
+                    <td className="px-6 py-4 text-right font-semibold text-gray-900">{currency(o.total)}</td>
+                    <td className="px-6 py-4 text-right font-semibold text-lavender-500">{currency(o.commission)}</td>
+                  </tr>
+                ))
+              )}
+              {!loading && !error && rows.length === 0 && (
                 <tr><td colSpan={7} className="text-center py-16 text-gray-500">Nenhum pedido encontrado.</td></tr>
               )}
             </tbody>

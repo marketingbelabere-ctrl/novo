@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { NavLink, useNavigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
-import { Bell, LayoutDashboard, ShoppingBag, Ticket, Wallet, Megaphone, Images, Trophy, User, LogOut, Users, BarChart3, Menu, X, Sparkles } from "lucide-react";
+import { Bell, LayoutDashboard, ShoppingBag, Ticket, Wallet, Megaphone, Images, Trophy, User, LogOut, Users, ChartBar as BarChart3, Menu, X, Sparkles, Loader as Loader2 } from "lucide-react";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -85,15 +85,18 @@ function SidebarInner({ user, onNavigate }) {
 
 function NotificationsBell() {
   const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const unread = items.filter((i) => !i.read).length;
 
-  const load = React.useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       const r = await api.get("/notifications");
       setItems(r.data);
     } catch (e) {
       console.error("Load notifications failed:", e.message);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -104,8 +107,12 @@ function NotificationsBell() {
   }, [load]);
 
   const markRead = async (id) => {
-    await api.post(`/notifications/${id}/read`);
-    load();
+    try {
+      await api.post(`/notifications/${id}/read`);
+      load();
+    } catch (e) {
+      console.error("Mark read failed:", e.message);
+    }
   };
 
   return (
@@ -126,28 +133,33 @@ function NotificationsBell() {
           <p className="text-sm text-gray-500 mt-1">Últimas atualizações da sua conta.</p>
         </div>
         <div className="mt-6 space-y-3 max-h-[80vh] overflow-y-auto pr-2">
-          {items.length === 0 && (
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-lavender-400" />
+            </div>
+          ) : items.length === 0 ? (
             <div className="text-sm text-gray-500 p-6 rounded-2xl bg-white border border-gray-100">
               Nenhuma notificação por enquanto.
             </div>
+          ) : (
+            items.map((n) => (
+              <button
+                key={n.id}
+                onClick={() => markRead(n.id)}
+                data-testid={`notif-${n.id}`}
+                className={`w-full text-left p-4 rounded-2xl border transition-colors duration-200 ${
+                  n.read ? "bg-white border-gray-100" : "bg-lavender-50 border-lavender-200"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="font-semibold text-gray-900">{n.title}</div>
+                  {!n.read && <Badge className="bg-lavender-300 text-gray-900 hover:bg-lavender-300">nova</Badge>}
+                </div>
+                <div className="text-sm text-gray-600 mt-1">{n.body}</div>
+                <div className="text-xs text-gray-400 mt-2">{new Date(n.created_at).toLocaleString("pt-BR")}</div>
+              </button>
+            ))
           )}
-          {items.map((n) => (
-            <button
-              key={n.id}
-              onClick={() => markRead(n.id)}
-              data-testid={`notif-${n.id}`}
-              className={`w-full text-left p-4 rounded-2xl border transition-colors duration-200 ${
-                n.read ? "bg-white border-gray-100" : "bg-lavender-50 border-lavender-200"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="font-semibold text-gray-900">{n.title}</div>
-                {!n.read && <Badge className="bg-lavender-300 text-gray-900 hover:bg-lavender-300">nova</Badge>}
-              </div>
-              <div className="text-sm text-gray-600 mt-1">{n.body}</div>
-              <div className="text-xs text-gray-400 mt-2">{new Date(n.created_at).toLocaleString("pt-BR")}</div>
-            </button>
-          ))}
         </div>
       </SheetContent>
     </Sheet>
@@ -155,9 +167,13 @@ function NotificationsBell() {
 }
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user, logout, bootstrap } = useAuth();
   const nav = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    if (user === null) bootstrap();
+  }, [user, bootstrap]);
 
   if (!user) return null;
 
@@ -166,13 +182,11 @@ export default function Layout() {
 
   return (
     <div className="min-h-screen flex bg-background">
-      {/* Desktop sidebar */}
       <aside className="hidden lg:flex w-72 bg-white border-r border-gray-100 flex-col sticky top-0 h-screen">
         <SidebarInner user={user} />
       </aside>
 
       <div className="flex-1 min-w-0">
-        {/* Top bar */}
         <header className="sticky top-0 z-30 glass border-b border-gray-200/60">
           <div className="flex items-center justify-between px-4 sm:px-6 py-3">
             <div className="flex items-center gap-3">

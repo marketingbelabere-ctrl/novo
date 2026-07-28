@@ -1,11 +1,44 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { api, currency } from "@/lib/api";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from "recharts";
+import { CircleAlert as AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function AdminReports() {
   const [d, setD] = useState(null);
-  useEffect(() => { api.get("/reports/summary", { params: { months: 6 } }).then(r => setD(r.data)).catch(() => {}); }, []);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(() => {
+    setLoading(true);
+    api.get("/reports/summary", { params: { months: 6 } })
+      .then(r => { setD(r.data); setError(""); })
+      .catch(e => setError(e.response?.data?.detail || "Erro ao carregar relatórios."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading) return (
+    <div className="space-y-6">
+      <Skeleton className="h-12 w-48" />
+      <Skeleton className="h-80 rounded-3xl" />
+      <Skeleton className="h-80 rounded-3xl" />
+    </div>
+  );
+
+  if (error) return (
+    <div className="grid place-items-center py-20">
+      <div className="text-center">
+        <AlertCircle className="h-12 w-12 text-red-400 mx-auto" />
+        <p className="text-gray-500 mt-4">{error}</p>
+        <Button onClick={load} variant="outline" className="mt-6 rounded-full">Tentar novamente</Button>
+      </div>
+    </div>
+  );
+
   const monthly = d?.monthly || [];
 
   return (

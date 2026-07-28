@@ -1,39 +1,51 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { api, currency } from "@/lib/api";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Users, ShoppingBag, Wallet, TrendingUp, RefreshCw } from "lucide-react";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Users, ShoppingBag, Wallet, TrendingUp, CircleAlert as AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export default function AdminHome() {
   const [d, setD] = useState(null);
-  const [syncing, setSyncing] = useState(false);
-  const load = () => api.get("/dashboard/admin").then(r => setD(r.data)).catch(() => {});
-  useEffect(() => { load(); }, []);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const sync = async () => {
-    setSyncing(true);
-    try {
-      const r = await api.post("/irroba/sync");
-      if (r.data.ok) toast.success(`Sync concluído: ${r.data.matched}/${r.data.scanned} pedidos vinculados`);
-      else toast.error(r.data.reason || "Falha na sync");
-      load();
-    } catch (e) {
-      toast.error("Falha ao sincronizar com Irroba");
-    } finally { setSyncing(false); }
-  };
+  const load = useCallback(() => {
+    setLoading(true);
+    api.get("/dashboard/admin")
+      .then(r => { setD(r.data); setError(""); })
+      .catch(e => setError(e.response?.data?.detail || "Erro ao carregar dashboard."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (loading) return (
+    <div className="space-y-8">
+      <Skeleton className="h-12 w-64" />
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        {[1,2,3,4].map(i => <Skeleton key={i} className="h-32 rounded-3xl" />)}
+      </div>
+      <Skeleton className="h-96 rounded-3xl" />
+    </div>
+  );
+
+  if (error) return (
+    <div className="grid place-items-center py-20">
+      <div className="text-center">
+        <AlertCircle className="h-12 w-12 text-red-400 mx-auto" />
+        <p className="text-gray-500 mt-4">{error}</p>
+        <Button onClick={load} variant="outline" className="mt-6 rounded-full">Tentar novamente</Button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-8" data-testid="admin-dashboard">
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <div className="text-xs uppercase tracking-[0.24em] font-bold text-gray-500">Administração</div>
-          <h1 className="font-display text-4xl font-bold text-gray-900 tracking-tight mt-1">Visão geral do mês</h1>
-        </div>
-        <Button onClick={sync} disabled={syncing} data-testid="irroba-sync-btn" className="rounded-full bg-gray-900 hover:bg-gray-800 text-white press h-11">
-          <RefreshCw className={`h-4 w-4 mr-2 ${syncing ? "animate-spin" : ""}`} />{syncing ? "Sincronizando..." : "Sincronizar Irroba"}
-        </Button>
+      <div>
+        <div className="text-xs uppercase tracking-[0.24em] font-bold text-gray-500">Administração</div>
+        <h1 className="font-display text-4xl font-bold text-gray-900 tracking-tight mt-1">Visão geral do mês</h1>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
@@ -47,7 +59,7 @@ export default function AdminHome() {
         <h3 className="font-display text-2xl font-bold text-gray-900">Top Berezetes do mês</h3>
         <div className="mt-6 space-y-3">
           {(d?.top_berezetes || []).map((t, i) => (
-            <div key={t._id} className="flex items-center gap-4 p-4 rounded-2xl bg-lavender-50/60" data-testid={`top-berezete-${i}`}>
+            <div key={t.berezete_id} className="flex items-center gap-4 p-4 rounded-2xl bg-lavender-50/60" data-testid={`top-berezete-${i}`}>
               <div className="font-display font-bold text-lg text-gray-500 w-8">#{i+1}</div>
               <Avatar className="h-10 w-10"><AvatarImage src={t.photo_url} /><AvatarFallback>{t.name?.[0]}</AvatarFallback></Avatar>
               <div className="flex-1">

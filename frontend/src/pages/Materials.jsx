@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Copy, Download, Video, Image as ImageIcon, FileText, Sparkles } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Copy, Download, Video, Image as ImageIcon, FileText, Sparkles, CircleAlert as AlertCircle } from "lucide-react";
 import { toast } from "sonner";
 
 const CATS = [
@@ -19,11 +20,20 @@ const CATS = [
 export default function Materials() {
   const [items, setItems] = useState([]);
   const [cat, setCat] = useState("photo");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => { api.get("/materials").then(r => setItems(r.data)).catch(() => {}); }, []);
+  const load = useCallback(() => {
+    setLoading(true);
+    api.get("/materials")
+      .then(r => { setItems(r.data); setError(""); })
+      .catch(e => setError(e.response?.data?.detail || "Erro ao carregar materiais."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const filtered = items.filter(i => i.category === cat);
-
   const copyCaption = (text) => { navigator.clipboard.writeText(text); toast.success("Legenda copiada!"); };
 
   return (
@@ -42,7 +52,19 @@ export default function Materials() {
           ))}
         </TabsList>
         <TabsContent value={cat} className="mt-6">
-          {cat === "caption" ? (
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map(i => <Skeleton key={i} className="aspect-square rounded-3xl" />)}
+            </div>
+          ) : error ? (
+            <div className="grid place-items-center py-20">
+              <div className="text-center">
+                <AlertCircle className="h-12 w-12 text-red-400 mx-auto" />
+                <p className="text-gray-500 mt-4">{error}</p>
+                <Button onClick={load} variant="outline" className="mt-6 rounded-full">Tentar novamente</Button>
+              </div>
+            </div>
+          ) : cat === "caption" ? (
             <div className="grid gap-4">
               {filtered.map(m => (
                 <Card key={m.id} className="rounded-3xl border-gray-100 p-6 fade-up" data-testid={`material-${m.id}`}>
@@ -53,6 +75,7 @@ export default function Materials() {
                   </Button>
                 </Card>
               ))}
+              {filtered.length === 0 && <div className="text-center py-16 text-gray-500">Nenhum item nesta categoria ainda.</div>}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -76,9 +99,9 @@ export default function Materials() {
                   </div>
                 </Card>
               ))}
+              {filtered.length === 0 && <div className="text-center py-16 text-gray-500">Nenhum item nesta categoria ainda.</div>}
             </div>
           )}
-          {filtered.length === 0 && <div className="text-center py-16 text-gray-500">Nenhum item nesta categoria ainda.</div>}
         </TabsContent>
       </Tabs>
     </div>

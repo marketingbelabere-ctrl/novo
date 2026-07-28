@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "@/index.css";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -24,11 +24,6 @@ import AdminReports from "@/pages/admin/AdminReports";
 import { Toaster } from "@/components/ui/sonner";
 
 function App() {
-  useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/service-worker.js").catch(() => {});
-    }
-  }, []);
   return (
     <div className="App">
       <BrowserRouter>
@@ -48,6 +43,7 @@ function App() {
               <Route path="/materials" element={<Materials />} />
               <Route path="/ranking" element={<Ranking />} />
               <Route path="/profile" element={<Profile />} />
+            }
             </Route>
             <Route element={<ProtectedRoute adminOnly><Layout /></ProtectedRoute>}>
               <Route path="/admin" element={<AdminHome />} />
@@ -57,6 +53,7 @@ function App() {
               <Route path="/admin/orders" element={<Orders />} />
               <Route path="/admin/payments" element={<AdminPayments />} />
               <Route path="/admin/reports" element={<AdminReports />} />
+            }
             </Route>
           </Routes>
         </AuthProvider>

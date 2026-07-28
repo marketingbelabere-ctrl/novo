@@ -1,10 +1,10 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { api, formatApiError } from "@/lib/api";
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null); // null=loading, false=guest, obj=logged in
+  const [user, setUser] = useState(null);
   const [error, setError] = useState("");
 
   const bootstrap = useCallback(async () => {
@@ -18,8 +18,6 @@ export function AuthProvider({ children }) {
       setUser(false);
     }
   }, []);
-
-  useEffect(() => { bootstrap(); }, [bootstrap]);
 
   const login = useCallback(async (email, password) => {
     try {
@@ -40,13 +38,19 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refreshMe = useCallback(async () => {
-    try { const r = await api.get("/auth/me"); setUser(r.data); return r.data; }
-    catch (e) { console.error("refreshMe failed:", e.message); setUser(false); }
+    try {
+      const r = await api.get("/auth/me");
+      setUser(r.data);
+      return r.data;
+    } catch (e) {
+      console.error("refreshMe failed:", e.message);
+      setUser(false);
+    }
   }, []);
 
   const value = useMemo(
-    () => ({ user, login, logout, refreshMe, error, setError }),
-    [user, login, logout, refreshMe, error]
+    () => ({ user, login, logout, refreshMe, error, setError, bootstrap }),
+    [user, login, logout, refreshMe, error, bootstrap]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

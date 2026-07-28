@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "sonner";
+import { Loader as Loader2 } from "lucide-react";
 
 export default function Profile() {
   const { user, refreshMe } = useAuth();
@@ -16,6 +17,7 @@ export default function Profile() {
   });
   const [pw, setPw] = useState({ current: "", new: "" });
   const [saving, setSaving] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
 
   const save = async () => {
     setSaving(true);
@@ -29,11 +31,13 @@ export default function Profile() {
 
   const changePw = async () => {
     if (!pw.current || !pw.new || pw.new.length < 6) return toast.error("Senha nova precisa ter 6+ caracteres");
+    setSavingPw(true);
     try {
       await api.post("/auth/change-password", pw);
       setPw({ current: "", new: "" });
       toast.success("Senha alterada!");
     } catch (e) { toast.error(formatApiError(e.response?.data?.detail)); }
+    finally { setSavingPw(false); }
   };
 
   const initials = (user.name || user.email).split(" ").map(s => s[0]).slice(0, 2).join("").toUpperCase();
@@ -68,7 +72,7 @@ export default function Profile() {
           <Field label="Chave PIX" testid="profile-pix" value={form.pix_key} onChange={v => setForm({ ...form, pix_key: v })} />
         </div>
         <Button onClick={save} disabled={saving} data-testid="profile-save-btn" className="mt-6 h-11 rounded-full bg-lavender-300 hover:bg-lavender-400 text-gray-900 press">
-          {saving ? "Salvando..." : "Salvar alterações"}
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Salvar alterações"}
         </Button>
       </Card>
 
@@ -78,7 +82,9 @@ export default function Profile() {
           <Field label="Senha atual" type="password" testid="pw-current" value={pw.current} onChange={v => setPw({ ...pw, current: v })} />
           <Field label="Nova senha" type="password" testid="pw-new" value={pw.new} onChange={v => setPw({ ...pw, new: v })} />
         </div>
-        <Button onClick={changePw} data-testid="pw-save-btn" className="mt-6 h-11 rounded-full bg-gray-900 text-white hover:bg-gray-800 press">Atualizar senha</Button>
+        <Button onClick={changePw} disabled={savingPw} data-testid="pw-save-btn" className="mt-6 h-11 rounded-full bg-gray-900 text-white hover:bg-gray-800 press">
+          {savingPw ? <Loader2 className="h-4 w-4 animate-spin" /> : "Atualizar senha"}
+        </Button>
       </Card>
     </div>
   );
